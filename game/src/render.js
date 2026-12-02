@@ -69,6 +69,8 @@ function drawWarung(ctx, state) {
     ctx.closePath();
     ctx.fill();
   }
+  // A hand-painted line on the wall, as every good warkop has one.
+  text(ctx, '“Ngopi dulu, urusan belakangan.”', 60, 268, 23, '#a03d1c', 'left');
   // Chalkboard menu on the wall: it teaches the controls in every screenshot.
   const bx = 806;
   const by = 116;
@@ -96,6 +98,23 @@ function drawWarung(ctx, state) {
   ctx.fillRect(0, LAYOUT.counterY, FIELD.width, 14);
   ctx.fillStyle = 'rgba(0,0,0,0.12)';
   ctx.fillRect(0, LAYOUT.counterY + 46, FIELD.width, 4);
+  // The stall's name painted on the counter front, and the gorengan case on top.
+  text(ctx, 'WARUNG KOPI SEDERHANA — BUKA 24 JAM', 24, LAYOUT.counterY + 30, 19, '#ffe9b0', 'left');
+  const gx = 18;
+  const gy = LAYOUT.counterY - 46;
+  ctx.fillStyle = 'rgba(255,255,255,0.35)';
+  roundRect(ctx, gx, gy, 128, 46, 5);
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = 'rgba(51,36,26,0.45)';
+  ctx.stroke();
+  for (let i = 0; i < 5; i += 1) {
+    ctx.fillStyle = i % 2 === 0 ? '#d98a2b' : '#b56a1f';
+    ctx.beginPath();
+    ctx.ellipse(gx + 20 + i * 23, gy + 28, 10, 8, 0.3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  text(ctx, 'GORENGAN 2RB', gx + 64, gy - 12, 12, PALETTE.muted, 'center');
   void state;
 }
 
