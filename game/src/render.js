@@ -118,6 +118,35 @@ function drawWarung(ctx, state) {
   void state;
 }
 
+/** One flame tongue: a teardrop from (x, baseY) rising h pixels, leaning by wobble. */
+function flameTongue(ctx, x, baseY, h, w, wobble) {
+  ctx.beginPath();
+  ctx.moveTo(x - w, baseY);
+  ctx.quadraticCurveTo(x - w, baseY - h * 0.55, x + wobble, baseY - h);
+  ctx.quadraticCurveTo(x + w, baseY - h * 0.55, x + w, baseY);
+  ctx.closePath();
+  ctx.fill();
+}
+
+/**
+ * The Ghost Rider treatment for a customer whose patience is nearly gone:
+ * three layers of flame tongues licking up from the head. The flicker rides
+ * on the frame time, so the fire dances while they wait.
+ */
+function drawFlames(ctx, cx, headY, t, slotIndex) {
+  const tongues = 7;
+  for (let layer = 0; layer < 3; layer += 1) {
+    ctx.fillStyle = ['#d63c14', '#f07f13', '#ffc61a'][layer];
+    const shrink = layer * 0.26;
+    for (let i = 0; i < tongues; i += 1) {
+      const fx = cx + (i - (tongues - 1) / 2) * 9;
+      const flicker = Math.sin(t * 13 + i * 1.9 + slotIndex * 2.7 + layer) * 4;
+      const h = (46 - Math.abs(i - 3) * 4.2) * (1 - shrink) + flicker;
+      flameTongue(ctx, fx, headY - 2 + layer * 5, h, 7 * (1 - shrink * 0.7), flicker * 0.6);
+    }
+  }
+}
+
 function drawCustomer(ctx, customer, slotIndex, isTarget, t) {
   const cx = LAYOUT.slotX[slotIndex];
   const base = LAYOUT.customerBaseY;
@@ -161,6 +190,13 @@ function drawCustomer(ctx, customer, slotIndex, isTarget, t) {
   ctx.beginPath();
   ctx.arc(cx, base - 148 + bob, 30, 0, Math.PI * 2);
   ctx.fill();
+  if (frac <= 0.25) {
+    // A furious red flush over the face.
+    ctx.fillStyle = 'rgba(214,60,20,0.22)';
+    ctx.beginPath();
+    ctx.arc(cx, base - 148 + bob, 30, 0, Math.PI * 2);
+    ctx.fill();
+  }
   ctx.fillStyle = '#33241a';
   if (customer.hair === 0) {
     ctx.beginPath();
@@ -174,6 +210,9 @@ function drawCustomer(ctx, customer, slotIndex, isTarget, t) {
     ctx.arc(cx, base - 172 + bob, 13, 0, Math.PI * 2);
     ctx.fill();
   }
+  // Patience nearly gone (last quarter of the bar): the head catches fire,
+  // flames licking over the hair like a certain skull-faced rider.
+  if (frac <= 0.25) drawFlames(ctx, cx, base - 148 + bob, t, slotIndex);
   // Face: the mood follows the patience.
   const mood = frac > 0.5 ? 1 : frac > 0.25 ? 0 : -1;
   ctx.fillStyle = PALETTE.ink;
@@ -183,6 +222,15 @@ function drawCustomer(ctx, customer, slotIndex, isTarget, t) {
   ctx.fill();
   ctx.strokeStyle = PALETTE.ink;
   ctx.lineWidth = 2.5;
+  if (mood === -1) {
+    // Angry brows slanting down toward the nose — no mistaking this mood.
+    ctx.beginPath();
+    ctx.moveTo(cx - 17, base - 163 + bob);
+    ctx.lineTo(cx - 3, base - 156 + bob);
+    ctx.moveTo(cx + 17, base - 163 + bob);
+    ctx.lineTo(cx + 3, base - 156 + bob);
+    ctx.stroke();
+  }
   ctx.beginPath();
   if (mood === 1) ctx.arc(cx, base - 140 + bob, 9, 0.15 * Math.PI, 0.85 * Math.PI);
   else if (mood === 0) {

@@ -45,7 +45,7 @@ function run(world, seconds, actEvery, pilotFn = pilot) {
 }
 
 /** Play until `predicate(state)` holds or the cap runs out. */
-function runUntil(world, predicate, capSeconds, actEvery) {
+function runUntil(world, predicate, capSeconds, actEvery, pilotFn = pilot) {
   let actTimer = 0;
   const steps = Math.round(capSeconds / STEP);
   for (let i = 0; i < steps; i += 1) {
@@ -53,7 +53,7 @@ function runUntil(world, predicate, capSeconds, actEvery) {
     actTimer += STEP;
     if (actTimer >= actEvery) {
       actTimer = 0;
-      pilot(world);
+      pilotFn(world);
     }
     if (predicate(world.state) || world.state.screen === 'over') break;
   }
@@ -81,6 +81,17 @@ export function stageShot(name, world) {
   if (name === 'rush') {
     runUntil(world, (state) => state.wave >= 3 && state.rushTimer > 0, 420, ACT_HUMAN);
     run(world, 1.5, ACT_HUMAN); // a moment inside the rush, tempers already short
+    // Then let the queue burn unattended until somebody is about to blow —
+    // patience under a quarter means flames on the head in this frame. The
+    // burn outlasts the rush itself; the frame keeps the queue, the red
+    // patience bars and the fire, which is the jam sibuk story anyway.
+    runUntil(
+      world,
+      (state) => state.customers.some((c) => c.patience / c.patienceMax <= 0.22),
+      45,
+      ACT_HUMAN,
+      () => {},
+    );
     primeCup(world);
     return { screen: SCREEN_PLAY, best: 0 };
   }
