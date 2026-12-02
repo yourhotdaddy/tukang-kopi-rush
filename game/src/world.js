@@ -94,7 +94,7 @@ export function createWorld(seed) {
     state.phaseTimer = WAVE.bannerSeconds;
     state.waveTime = 0;
     state.rushTimer = 0;
-    state.rushAt = wave >= WAVE.rushFromWave ? rng.range(10, 18) : -1;
+    state.rushAt = wave >= WAVE.rushFromWave ? rng.range(6, 11) : -1;
     state.cup = [];
     state.ruined = false;
     state.target = 0;
