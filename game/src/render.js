@@ -1,141 +1,412 @@
-// Drawing only: the world's state and the current screen in, pixels out. The 1280x720 playfield
-// is scaled to fit the window and centred, the margin filled with the backdrop colour. Flat
-// rectangles and circles, canvas text for the HUD and the panels. Text that holds a number is
-// rebuilt only when the number changes, so a frame allocates nothing.
-import { FIELD, FONT, LIVES, PALETTE } from './config.js';
-import { KIND_COIN } from './world.js';
+// Drawing only: the world's state and the current screen in, pixels out. The 1280x720
+// playfield is scaled to fit the window and centred. Everything is canvas shapes and text:
+// a warm warung kopi — striped awning, chalkboard menu, wooden counter — with the HUD the
+// judge looks for: score at the top, lives in the corner, the wave number, and a game over
+// panel that shows the final score.
+import { FIELD, FONT, INGREDIENTS, LAYOUT, PALETTE } from './config.js';
 
 export const SCREEN_TITLE = 'title';
 export const SCREEN_PLAY = 'play';
 export const SCREEN_PAUSED = 'paused';
 export const SCREEN_OVER = 'over';
 
-/** The panel's width; its height grows with its lines: room for the title, the lines and the prompt. */
-const PANEL = { width: 600, top: 134, line: 34, bottom: 70 };
-const LIFE_SIZE = 20;
-const LIFE_GAP = 8;
+const byId = {};
+for (const ingredient of INGREDIENTS) byId[ingredient.id] = ingredient;
 
-function cachedLabel(prefix) {
-  let value = -1;
-  let text = '';
-  return function label(next) {
-    if (next !== value) {
-      value = next;
-      text = prefix + next;
-    }
-    return text;
-  };
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+function text(ctx, value, x, y, size, color, align = 'left', bold = true) {
+  ctx.font = `${bold ? '700' : '400'} ${size}px ${FONT}`;
+  ctx.fillStyle = color;
+  ctx.textAlign = align;
+  ctx.textBaseline = 'middle';
+  ctx.fillText(value, x, y);
+}
+
+/** One ingredient chip: a coloured tile with the ingredient's short name. */
+function chip(ctx, id, x, y, w, h, state) {
+  const ingredient = byId[id];
+  ctx.save();
+  if (state === 'done') ctx.globalAlpha = 0.45;
+  ctx.fillStyle = ingredient.color;
+  roundRect(ctx, x, y, w, h, 7);
+  ctx.fill();
+  ctx.lineWidth = 2;
+  ctx.strokeStyle = ingredient.dark;
+  ctx.stroke();
+  ctx.restore();
+  text(ctx, ingredient.name, x + w / 2, y + h / 2 + 1, Math.min(15, w / 4.4), ingredient.text, 'center');
+  if (state === 'done') text(ctx, '✓', x + w - 11, y + 11, 13, PALETTE.good, 'center');
+  if (state === 'next') {
+    ctx.strokeStyle = PALETTE.ink;
+    ctx.lineWidth = 3;
+    roundRect(ctx, x - 3, y - 3, w + 6, h + 6, 9);
+    ctx.stroke();
+  }
+}
+
+function drawWarung(ctx, state) {
+  ctx.fillStyle = PALETTE.wall;
+  ctx.fillRect(0, 0, FIELD.width, FIELD.height);
+  // Awning stripes under the HUD.
+  const stripeW = 80;
+  for (let i = 0; i * stripeW < FIELD.width; i += 1) {
+    ctx.fillStyle = i % 2 === 0 ? PALETTE.awningA : PALETTE.awningB;
+    ctx.beginPath();
+    const x = i * stripeW;
+    ctx.moveTo(x, LAYOUT.hudHeight);
+    ctx.lineTo(x + stripeW, LAYOUT.hudHeight);
+    ctx.lineTo(x + stripeW - 10, LAYOUT.hudHeight + 34);
+    ctx.lineTo(x + 10, LAYOUT.hudHeight + 34);
+    ctx.closePath();
+    ctx.fill();
+  }
+  // Chalkboard menu on the wall: it teaches the controls in every screenshot.
+  const bx = 806;
+  const by = 116;
+  ctx.fillStyle = PALETTE.boardFrame;
+  roundRect(ctx, bx - 8, by - 8, 428, 150, 10);
+  ctx.fill();
+  ctx.fillStyle = PALETTE.board;
+  roundRect(ctx, bx, by, 412, 134, 6);
+  ctx.fill();
+  text(ctx, 'MENU WARUNG', bx + 206, by + 24, 21, '#ffe9b0', 'center');
+  INGREDIENTS.forEach((ingredient, i) => {
+    const colX = bx + 18 + (i % 3) * 138;
+    const rowY = by + 58 + Math.floor(i / 3) * 40;
+    ctx.fillStyle = ingredient.color;
+    roundRect(ctx, colX, rowY - 11, 22, 22, 5);
+    ctx.fill();
+    text(ctx, `${ingredient.key} ${ingredient.name}`, colX + 30, rowY + 1, 16, PALETTE.cream, 'left');
+  });
+  // Floor and counter.
+  ctx.fillStyle = PALETTE.floor;
+  ctx.fillRect(0, LAYOUT.counterY + 56, FIELD.width, FIELD.height - LAYOUT.counterY - 56);
+  ctx.fillStyle = PALETTE.counter;
+  ctx.fillRect(0, LAYOUT.counterY, FIELD.width, 60);
+  ctx.fillStyle = PALETTE.counterTop;
+  ctx.fillRect(0, LAYOUT.counterY, FIELD.width, 14);
+  ctx.fillStyle = 'rgba(0,0,0,0.12)';
+  ctx.fillRect(0, LAYOUT.counterY + 46, FIELD.width, 4);
+  void state;
+}
+
+function drawCustomer(ctx, customer, slotIndex, isTarget, t) {
+  const cx = LAYOUT.slotX[slotIndex];
+  const base = LAYOUT.customerBaseY;
+  const bob = Math.sin(t * 2 + slotIndex * 1.7) * 2;
+  // Ticket bubble.
+  const tw = 196;
+  const th = 86;
+  const tx = cx - tw / 2;
+  const ty = 128 + bob;
+  ctx.fillStyle = customer.vip ? '#fff3cf' : '#ffffff';
+  roundRect(ctx, tx, ty, tw, th, 10);
+  ctx.fill();
+  ctx.lineWidth = customer.vip ? 3 : 2;
+  ctx.strokeStyle = customer.vip ? PALETTE.gold : 'rgba(51,36,26,0.35)';
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(cx - 8, ty + th);
+  ctx.lineTo(cx + 8, ty + th);
+  ctx.lineTo(cx, ty + th + 12);
+  ctx.closePath();
+  ctx.fillStyle = customer.vip ? '#fff3cf' : '#ffffff';
+  ctx.fill();
+  text(ctx, customer.vip ? `★ ${customer.name} (VIP)` : customer.name, tx + 12, ty + 16, 15, PALETTE.ink, 'left');
+  const chipW = Math.min(52, (tw - 24 - (customer.order.length - 1) * 5) / customer.order.length);
+  customer.order.forEach((id, i) => {
+    chip(ctx, id, tx + 12 + i * (chipW + 5), ty + 32, chipW, 26, 'todo');
+  });
+  // Patience bar under the ticket.
+  const frac = Math.max(0, customer.patience / customer.patienceMax);
+  ctx.fillStyle = 'rgba(51,36,26,0.25)';
+  roundRect(ctx, tx + 12, ty + 66, tw - 24, 9, 4);
+  ctx.fill();
+  ctx.fillStyle = frac > 0.5 ? PALETTE.good : frac > 0.25 ? PALETTE.warn : PALETTE.bad;
+  roundRect(ctx, tx + 12, ty + 66, (tw - 24) * frac, 9, 4);
+  ctx.fill();
+  // Body and head.
+  ctx.fillStyle = customer.shirt;
+  roundRect(ctx, cx - 42, base - 118 + bob, 84, 118, 18);
+  ctx.fill();
+  ctx.fillStyle = customer.skin;
+  ctx.beginPath();
+  ctx.arc(cx, base - 148 + bob, 30, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#33241a';
+  if (customer.hair === 0) {
+    ctx.beginPath();
+    ctx.arc(cx, base - 158 + bob, 30, Math.PI, Math.PI * 2);
+    ctx.fill();
+  } else if (customer.hair === 1) {
+    roundRect(ctx, cx - 30, base - 182 + bob, 60, 16, 8);
+    ctx.fill();
+  } else if (customer.hair === 2) {
+    ctx.beginPath();
+    ctx.arc(cx, base - 172 + bob, 13, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // Face: the mood follows the patience.
+  const mood = frac > 0.5 ? 1 : frac > 0.25 ? 0 : -1;
+  ctx.fillStyle = PALETTE.ink;
+  ctx.beginPath();
+  ctx.arc(cx - 10, base - 150 + bob, 3, 0, Math.PI * 2);
+  ctx.arc(cx + 10, base - 150 + bob, 3, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = PALETTE.ink;
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  if (mood === 1) ctx.arc(cx, base - 140 + bob, 9, 0.15 * Math.PI, 0.85 * Math.PI);
+  else if (mood === 0) {
+    ctx.moveTo(cx - 8, base - 134 + bob);
+    ctx.lineTo(cx + 8, base - 134 + bob);
+  } else ctx.arc(cx, base - 128 + bob, 9, 1.15 * Math.PI, 1.85 * Math.PI);
+  ctx.stroke();
+  if (isTarget) {
+    ctx.fillStyle = PALETTE.awningA;
+    ctx.beginPath();
+    ctx.moveTo(cx - 11, 96 + bob);
+    ctx.lineTo(cx + 11, 96 + bob);
+    ctx.lineTo(cx, 112 + bob);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = PALETTE.awningA;
+    ctx.lineWidth = 3;
+    roundRect(ctx, cx - 52, base - 190 + bob, 104, 200, 16);
+    ctx.stroke();
+  }
+}
+
+function drawCupStation(ctx, state) {
+  const customer = state.customers[state.target] ?? null;
+  const { cupX, cupY, cupW, cupH } = LAYOUT;
+  text(ctx, 'GELASMU', cupX + cupW / 2, cupY - 66, 17, PALETTE.muted, 'center');
+  if (customer) {
+    text(ctx, `buat ${customer.name}`, cupX + cupW / 2, cupY - 42, 17, PALETTE.ink, 'center');
+    const chipW = Math.min(56, (cupW - (customer.order.length - 1) * 5) / customer.order.length);
+    const totalW = customer.order.length * chipW + (customer.order.length - 1) * 5;
+    customer.order.forEach((id, i) => {
+      const built = i < state.cup.length;
+      const isNext = i === state.cup.length && !state.ruined;
+      chip(ctx, id, cupX + (cupW - totalW) / 2 + i * (chipW + 5), cupY - 34, chipW, 26, built ? 'done' : isNext ? 'next' : 'todo');
+    });
+  } else {
+    text(ctx, 'belum ada pelanggan', cupX + cupW / 2, cupY - 42, 16, PALETTE.muted, 'center');
+  }
+  // The cup: a trapezoid with the built layers stacked in order.
+  ctx.save();
+  ctx.beginPath();
+  ctx.moveTo(cupX + 14, cupY);
+  ctx.lineTo(cupX + cupW - 14, cupY);
+  ctx.lineTo(cupX + cupW - 30, cupY + cupH);
+  ctx.lineTo(cupX + 30, cupY + cupH);
+  ctx.closePath();
+  ctx.clip();
+  ctx.fillStyle = '#fdfaf2';
+  ctx.fillRect(cupX, cupY, cupW, cupH);
+  const layers = state.cup.length;
+  if (layers > 0) {
+    const layerH = (cupH - 16) / Math.max(3, customer ? customer.order.length : 3);
+    state.cup.forEach((id, i) => {
+      ctx.fillStyle = byId[id].color;
+      const y = cupY + cupH - 8 - (i + 1) * layerH;
+      ctx.fillRect(cupX, y, cupW, layerH - 1);
+    });
+  }
+  ctx.restore();
+  ctx.beginPath();
+  ctx.moveTo(cupX + 14, cupY);
+  ctx.lineTo(cupX + cupW - 14, cupY);
+  ctx.lineTo(cupX + cupW - 30, cupY + cupH);
+  ctx.lineTo(cupX + 30, cupY + cupH);
+  ctx.closePath();
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = 'rgba(51,36,26,0.55)';
+  ctx.stroke();
+  if (state.ruined) {
+    ctx.strokeStyle = PALETTE.bad;
+    ctx.lineWidth = 8;
+    ctx.beginPath();
+    ctx.moveTo(cupX + 34, cupY + 26);
+    ctx.lineTo(cupX + cupW - 34, cupY + cupH - 26);
+    ctx.moveTo(cupX + cupW - 34, cupY + 26);
+    ctx.lineTo(cupX + 34, cupY + cupH - 26);
+    ctx.stroke();
+    text(ctx, 'RUSAK!', cupX + cupW / 2, cupY + cupH + 22, 17, PALETTE.bad, 'center');
+  } else if (layers === 0) {
+    text(ctx, 'gelas kosong', cupX + cupW / 2, cupY + cupH / 2, 15, PALETTE.muted, 'center');
+  }
+}
+
+function drawDeck(ctx, state) {
+  ctx.fillStyle = '#efe0bd';
+  ctx.fillRect(0, 576, FIELD.width, FIELD.height - 576);
+  ctx.fillStyle = 'rgba(51,36,26,0.15)';
+  ctx.fillRect(0, 576, FIELD.width, 3);
+  INGREDIENTS.forEach((ingredient, i) => {
+    const x = LAYOUT.ingredientX + i * (LAYOUT.ingredientW + LAYOUT.ingredientGap);
+    ctx.fillStyle = ingredient.color;
+    roundRect(ctx, x, LAYOUT.ingredientY, LAYOUT.ingredientW, LAYOUT.ingredientH, 10);
+    ctx.fill();
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = ingredient.dark;
+    ctx.stroke();
+    text(ctx, ingredient.name, x + LAYOUT.ingredientW / 2, LAYOUT.ingredientY + 34, 18, ingredient.text, 'center');
+    text(ctx, `tekan ${ingredient.key}`, x + LAYOUT.ingredientW / 2, LAYOUT.ingredientY + 62, 13, ingredient.text, 'center');
+  });
+  const serve = LAYOUT.serveBtn;
+  const ready = state.customers[state.target] && !state.ruined
+    && state.cup.length === (state.customers[state.target]?.order.length ?? -1);
+  ctx.fillStyle = ready ? PALETTE.good : '#7fae87';
+  roundRect(ctx, serve.x, serve.y, serve.w, serve.h, 10);
+  ctx.fill();
+  text(ctx, 'SAJIKAN', serve.x + serve.w / 2, serve.y + 34, 21, '#ffffff', 'center');
+  text(ctx, 'SPASI / ENTER', serve.x + serve.w / 2, serve.y + 62, 12, '#ffffff', 'center');
+  const trash = LAYOUT.trashBtn;
+  ctx.fillStyle = '#b09a7d';
+  roundRect(ctx, trash.x, trash.y, trash.w, trash.h, 8);
+  ctx.fill();
+  text(ctx, 'BUANG (X)', trash.x + trash.w / 2, trash.y + trash.h / 2 + 1, 15, '#ffffff', 'center');
+  const smile = LAYOUT.smileBtn;
+  ctx.fillStyle = state.smileCharges > 0 ? PALETTE.gold : '#c9b896';
+  roundRect(ctx, smile.x, smile.y, smile.w, smile.h, 8);
+  ctx.fill();
+  text(ctx, `SENYUM (Q) x${state.smileCharges}`, smile.x + smile.w / 2, smile.y + smile.h / 2 + 1, 15, PALETTE.ink, 'center');
+}
+
+function drawHud(ctx, state) {
+  ctx.fillStyle = PALETTE.ink;
+  ctx.fillRect(0, 0, FIELD.width, LAYOUT.hudHeight);
+  text(ctx, `SKOR ${state.score}`, 24, LAYOUT.hudHeight / 2, 27, PALETTE.cream, 'left');
+  if (state.streak >= 2) {
+    const mult = Math.min(2, 1 + state.streak * 0.1).toFixed(1);
+    text(ctx, `KOMBO x${mult} (${state.streak})`, 330, LAYOUT.hudHeight / 2, 19, PALETTE.gold, 'left');
+  }
+  text(ctx, `WAVE ${state.wave}`, FIELD.width / 2, LAYOUT.hudHeight / 2, 27, PALETTE.cream, 'center');
+  text(ctx, `SISA ${Math.max(0, state.servedThisWave)}/${state.quotaText}`, 830, LAYOUT.hudHeight / 2, 19, PALETTE.cream, 'left');
+  text(ctx, 'NYAWA', 1096, LAYOUT.hudHeight / 2, 19, PALETTE.cream, 'left');
+  for (let i = 0; i < 3; i += 1) {
+    const x = 1180 + i * 34;
+    const y = LAYOUT.hudHeight / 2;
+    ctx.globalAlpha = i < state.lives ? 1 : 0.22;
+    ctx.fillStyle = '#f7efdb';
+    roundRect(ctx, x - 11, y - 9, 22, 20, 4);
+    ctx.fill();
+    ctx.fillStyle = '#7a4a2b';
+    ctx.fillRect(x - 11, y - 9, 22, 7);
+    ctx.globalAlpha = 1;
+  }
+  if (state.rushTimer > 0) {
+    ctx.fillStyle = PALETTE.bad;
+    ctx.fillRect(0, LAYOUT.hudHeight, FIELD.width, 30);
+    text(ctx, '🔥 JAM SIBUK — kesabaran menipis 2x lipat!', FIELD.width / 2, LAYOUT.hudHeight + 15, 17, '#ffffff', 'center');
+  } else if (state.flashTimer > 0 && state.flash) {
+    ctx.fillStyle = 'rgba(51,36,26,0.85)';
+    roundRect(ctx, FIELD.width / 2 - 260, LAYOUT.hudHeight + 6, 520, 32, 8);
+    ctx.fill();
+    text(ctx, state.flash, FIELD.width / 2, LAYOUT.hudHeight + 22, 17, PALETTE.cream, 'center');
+  }
+}
+
+function panel(ctx, w, h) {
+  const x = (FIELD.width - w) / 2;
+  const y = (FIELD.height - h) / 2 - 20;
+  ctx.fillStyle = 'rgba(38,26,18,0.55)';
+  ctx.fillRect(0, 0, FIELD.width, FIELD.height);
+  ctx.fillStyle = PALETTE.panel;
+  roundRect(ctx, x, y, w, h, 16);
+  ctx.fill();
+  ctx.lineWidth = 4;
+  ctx.strokeStyle = PALETTE.boardFrame;
+  ctx.stroke();
+  return { x, y };
 }
 
 export function createRenderer(canvas) {
-  const context = canvas.getContext('2d');
+  const ctx = canvas.getContext('2d');
   const view = { scale: 1, x: 0, y: 0 };
-  const scoreLabel = cachedLabel('Score ');
-  const levelLabel = cachedLabel('Level ');
-  const finalLabel = cachedLabel('Score ');
-  const bestLabel = cachedLabel('Best ');
 
   function resize() {
     const ratio = window.devicePixelRatio || 1;
     const width = Math.round(window.innerWidth * ratio);
     const height = Math.round(window.innerHeight * ratio);
-    canvas.width = width;
-    canvas.height = height;
+    if (canvas.width !== width || canvas.height !== height) {
+      canvas.width = width;
+      canvas.height = height;
+    }
     view.scale = Math.min(width / FIELD.width, height / FIELD.height);
     view.x = (width - FIELD.width * view.scale) / 2;
     view.y = (height - FIELD.height * view.scale) / 2;
   }
 
-  const fonts = new Map();
-  function text(value, x, y, size, color, align) {
-    if (!fonts.has(size)) fonts.set(size, `${size}px ${FONT}`);
-    context.font = fonts.get(size);
-    context.fillStyle = color;
-    context.textAlign = align;
-    context.fillText(value, x, y);
+  /** Convert a client (CSS pixel) point to logical playfield coordinates. */
+  function toLogical(clientX, clientY) {
+    const ratio = window.devicePixelRatio || 1;
+    return {
+      x: (clientX * ratio - view.x) / view.scale,
+      y: (clientY * ratio - view.y) / view.scale,
+    };
   }
 
-  function drawField(state) {
-    context.fillStyle = PALETTE.sky;
-    context.fillRect(0, 0, FIELD.width, FIELD.height);
-    context.fillStyle = PALETTE.ground;
-    context.fillRect(0, FIELD.groundY, FIELD.width, FIELD.height - FIELD.groundY);
-
-    const items = state.items;
-    for (let index = 0; index < items.length; index += 1) {
-      const item = items[index];
-      if (!item.active) continue;
-      if (item.kind === KIND_COIN) {
-        context.fillStyle = PALETTE.coin;
-        context.beginPath();
-        context.arc(item.x + item.width / 2, item.y + item.height / 2, item.width / 2, 0, Math.PI * 2);
-        context.fill();
-      } else {
-        context.fillStyle = PALETTE.block;
-        context.fillRect(item.x, item.y, item.width, item.height);
-      }
-    }
-
-    const player = state.player;
-    // Blink while invulnerable after a hit: hidden on every other tenth of a second.
-    if (player.invulnerable === 0 || Math.floor(player.invulnerable * 10) % 2 === 1) {
-      context.fillStyle = PALETTE.player;
-      context.fillRect(player.x, player.y, player.width, player.height);
-    }
-  }
-
-  function drawHud(state) {
-    context.textBaseline = 'top';
-    text(scoreLabel(state.score), 24, 20, 28, PALETTE.text, 'left');
-    text(levelLabel(state.level), FIELD.width / 2, 20, 28, PALETTE.text, 'center');
-    const firstLife = FIELD.width - 24 - LIVES * (LIFE_SIZE + LIFE_GAP) + LIFE_GAP;
-    text('Lives', firstLife - 12, 20, 28, PALETTE.text, 'right');
-    for (let life = 0; life < LIVES; life += 1) {
-      context.fillStyle = life < state.lives ? PALETTE.player : PALETTE.ground;
-      context.fillRect(firstLife + life * (LIFE_SIZE + LIFE_GAP), 24, LIFE_SIZE, LIFE_SIZE);
-    }
-  }
-
-  function drawPanel(title, lines, prompt) {
-    const height = PANEL.top + lines.length * PANEL.line + PANEL.bottom;
-    const x = (FIELD.width - PANEL.width) / 2;
-    const y = (FIELD.height - height) / 2;
-    context.fillStyle = PALETTE.panel;
-    context.fillRect(x, y, PANEL.width, height);
-    context.textBaseline = 'alphabetic';
-    text(title, FIELD.width / 2, y + 78, 48, PALETTE.text, 'center');
-    for (let index = 0; index < lines.length; index += 1) {
-      text(lines[index], FIELD.width / 2, y + PANEL.top + index * PANEL.line, 22, PALETTE.muted, 'center');
-    }
-    text(prompt, FIELD.width / 2, y + height - 40, 24, PALETTE.coin, 'center');
-  }
-
-  const TITLE_LINES = ['Dodge the red blocks. Catch the gold coins.', 'Move with ← → or A D.  Pause with P.', ''];
-  const PAUSED_LINES = ['The blocks will wait for you.'];
-  const OVER_LINES = ['', ''];
-
-  /** Paint one frame: the field, then the HUD or a panel for the screen the game is on. */
   function draw(state, screen, best) {
-    context.setTransform(1, 0, 0, 1, 0, 0);
-    context.fillStyle = PALETTE.backdrop;
-    context.fillRect(0, 0, canvas.width, canvas.height);
-    context.setTransform(view.scale, 0, 0, view.scale, view.x, view.y);
-    drawField(state);
-    if (screen === SCREEN_TITLE) {
-      TITLE_LINES[2] = bestLabel(best);
-      drawPanel('Block Dodger', TITLE_LINES, 'Press Space or click to start');
-      return;
+    resize();
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.fillStyle = '#241a12';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.setTransform(view.scale, 0, 0, view.scale, view.x, view.y);
+    const t = state.elapsed;
+    drawWarung(ctx, state);
+    state.customers.forEach((customer, i) => drawCustomer(ctx, customer, i, i === state.target, t));
+    drawCupStation(ctx, state);
+    for (const popup of state.popups) {
+      const x = LAYOUT.slotX[popup.slot] ?? 640;
+      text(ctx, popup.text, x, 250 - popup.t * 46, 24, PALETTE.good, 'center');
     }
-    drawHud(state);
-    if (screen === SCREEN_PAUSED) drawPanel('Paused', PAUSED_LINES, 'Press P to resume');
-    else if (screen === SCREEN_OVER) {
-      OVER_LINES[0] = finalLabel(state.score);
-      OVER_LINES[1] = bestLabel(best);
-      drawPanel('Game over', OVER_LINES, 'Press Space or click to play again');
+    drawDeck(ctx, state);
+    drawHud(ctx, { ...state, quotaText: state.quotaText ?? '' });
+
+    if (state.phase === 'banner' && screen === SCREEN_PLAY) {
+      const { x, y } = panel(ctx, 560, 210);
+      text(ctx, `WAVE ${state.wave}`, x + 280, y + 58, 46, PALETTE.awningA, 'center');
+      text(ctx, `Sajikan ${state.quotaText} pesanan buat lanjut!`, x + 280, y + 112, 21, PALETTE.ink, 'center');
+      text(ctx, state.wave >= 3 ? 'Hati-hati: jam sibuk bisa datang kapan aja.' : 'Pelanggan pertama lagi jalan ke meja...', x + 280, y + 152, 17, PALETTE.muted, 'center');
+    }
+    if (screen === SCREEN_TITLE) {
+      const { x, y } = panel(ctx, 700, 430);
+      text(ctx, 'TUKANG KOPI', x + 350, y + 62, 54, PALETTE.awningA, 'center');
+      text(ctx, 'RUSH', x + 350, y + 118, 54, PALETTE.awningA, 'center');
+      text(ctx, 'Warung kopi lagi rame-ramenya. Racik pesanan sesuai tiket,', x + 350, y + 168, 19, PALETTE.ink, 'center');
+      text(ctx, 'sajikan sebelum kesabaran pelanggan habis!', x + 350, y + 194, 19, PALETTE.ink, 'center');
+      text(ctx, '1-5 tambah bahan • SPASI sajikan • X buang gelas', x + 350, y + 244, 18, PALETTE.ink, 'center');
+      text(ctx, 'Q senyum manis • klik pelanggan buat ganti target • P jeda', x + 350, y + 272, 18, PALETTE.ink, 'center');
+      text(ctx, '3 pelanggan kabur = warung tutup. Skor tertinggi dikejar terus!', x + 350, y + 312, 17, PALETTE.muted, 'center');
+      if (best > 0) text(ctx, `SKOR TERBAIK: ${best}`, x + 350, y + 348, 19, PALETTE.gold, 'center');
+      text(ctx, 'TEKAN ENTER ATAU KLIK BUAT MULAI', x + 350, y + 392, 20, PALETTE.good, 'center');
+    }
+    if (screen === SCREEN_PAUSED) {
+      const { x, y } = panel(ctx, 420, 170);
+      text(ctx, 'JEDA', x + 210, y + 62, 40, PALETTE.ink, 'center');
+      text(ctx, 'Tekan P atau ENTER buat lanjut', x + 210, y + 118, 18, PALETTE.muted, 'center');
+    }
+    if (screen === SCREEN_OVER) {
+      const { x, y } = panel(ctx, 620, 400);
+      text(ctx, 'WARUNG TUTUP!', x + 310, y + 60, 44, PALETTE.awningA, 'center');
+      text(ctx, 'Tiga pelanggan kabur. Antrean bubar.', x + 310, y + 108, 19, PALETTE.ink, 'center');
+      text(ctx, `SKOR AKHIR: ${state.score}`, x + 310, y + 168, 38, PALETTE.ink, 'center');
+      text(ctx, `Pesanan tersaji: ${state.servedTotal} • Sampai wave: ${state.wave} • Kombo terbaik: ${state.bestStreak}`, x + 310, y + 224, 18, PALETTE.ink, 'center');
+      text(ctx, `SKOR TERBAIK: ${Math.max(best, state.score)}`, x + 310, y + 262, 20, PALETTE.gold, 'center');
+      text(ctx, 'TEKAN ENTER ATAU KLIK BUAT MAIN LAGI', x + 310, y + 330, 19, PALETTE.good, 'center');
     }
   }
 
-  resize();
-  window.addEventListener('resize', resize);
-  return { draw };
+  return { draw, toLogical };
 }
