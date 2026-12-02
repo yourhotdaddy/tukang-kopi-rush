@@ -70,20 +70,20 @@ function drawWarung(ctx, state) {
     ctx.fill();
   }
   // A hand-painted line on the wall, as every good warkop has one.
-  text(ctx, '“Ngopi dulu, urusan belakangan.”', 60, 268, 23, '#a03d1c', 'left');
+  text(ctx, '“Makan, gak makan, yang penting NGOPI!!!”', 60, 268, 23, '#a03d1c', 'left');
   // Chalkboard menu on the wall: it teaches the controls in every screenshot.
   const bx = 806;
-  const by = 116;
+  const by = 102;
   ctx.fillStyle = PALETTE.boardFrame;
-  roundRect(ctx, bx - 8, by - 8, 428, 150, 10);
+  roundRect(ctx, bx - 8, by - 8, 428, 138, 10);
   ctx.fill();
   ctx.fillStyle = PALETTE.board;
-  roundRect(ctx, bx, by, 412, 134, 6);
+  roundRect(ctx, bx, by, 412, 122, 6);
   ctx.fill();
-  text(ctx, 'MENU WARUNG', bx + 206, by + 24, 21, '#ffe9b0', 'center');
+  text(ctx, 'MENU WARUNG', bx + 206, by + 21, 20, '#ffe9b0', 'center');
   INGREDIENTS.forEach((ingredient, i) => {
     const colX = bx + 18 + (i % 3) * 138;
-    const rowY = by + 58 + Math.floor(i / 3) * 40;
+    const rowY = by + 50 + Math.floor(i / 3) * 36;
     ctx.fillStyle = ingredient.color;
     roundRect(ctx, colX, rowY - 11, 22, 22, 5);
     ctx.fill();
@@ -99,7 +99,7 @@ function drawWarung(ctx, state) {
   ctx.fillStyle = 'rgba(0,0,0,0.12)';
   ctx.fillRect(0, LAYOUT.counterY + 46, FIELD.width, 4);
   // The stall's name painted on the counter front, and the gorengan case on top.
-  text(ctx, 'WARUNG KOPI SEDERHANA — BUKA 24 JAM', 24, LAYOUT.counterY + 30, 19, '#ffe9b0', 'left');
+  text(ctx, 'WARKOP 25JAM', 24, LAYOUT.counterY + 30, 22, '#ffe9b0', 'left');
   const gx = 18;
   const gy = LAYOUT.counterY - 46;
   ctx.fillStyle = 'rgba(255,255,255,0.35)';
@@ -311,7 +311,7 @@ function drawHud(ctx, state) {
     text(ctx, `KOMBO x${mult} (${state.streak})`, 330, LAYOUT.hudHeight / 2, 19, PALETTE.gold, 'left');
   }
   text(ctx, `WAVE ${state.wave}`, FIELD.width / 2, LAYOUT.hudHeight / 2, 27, PALETTE.cream, 'center');
-  text(ctx, `SISA ${Math.max(0, state.servedThisWave)}/${state.quotaText}`, 830, LAYOUT.hudHeight / 2, 19, PALETTE.cream, 'left');
+  text(ctx, `PESANAN ${Math.max(0, state.servedThisWave)}/${state.quotaText}`, 830, LAYOUT.hudHeight / 2, 19, PALETTE.cream, 'left');
   text(ctx, 'NYAWA', 1096, LAYOUT.hudHeight / 2, 19, PALETTE.cream, 'left');
   for (let i = 0; i < 3; i += 1) {
     const x = 1180 + i * 34;

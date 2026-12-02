@@ -70,7 +70,9 @@ function primeCup(world) {
 export function stageShot(name, world) {
   world.reset();
   if (name === 'play') {
-    run(world, 17, goodPilot);
+    run(world, 12, goodPilot);
+    // Settle on a frame that shows the game: a queue at the counter, mid-wave.
+    runUntil(world, (state) => state.phase === 'serve' && state.customers.length >= 2, 40);
     primeCup(world);
     return { screen: SCREEN_PLAY, best: 0 };
   }

@@ -83,7 +83,7 @@ export const LAYOUT = {
   slotX: [200, 430, 660],
   customerBaseY: 492,
   cupX: 872,
-  cupY: 292,
+  cupY: 316,
   cupW: 196,
   cupH: 158,
   ingredientX: 36,
