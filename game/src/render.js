@@ -69,6 +69,31 @@ function drawWarung(ctx, state) {
     ctx.closePath();
     ctx.fill();
   }
+  // A hanging lamp by the stall, warm light and all.
+  const lampX = 52;
+  ctx.strokeStyle = 'rgba(51,36,26,0.6)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(lampX, LAYOUT.hudHeight + 34);
+  ctx.lineTo(lampX, LAYOUT.hudHeight + 62);
+  ctx.stroke();
+  const glow = ctx.createRadialGradient(lampX, LAYOUT.hudHeight + 78, 4, lampX, LAYOUT.hudHeight + 78, 58);
+  glow.addColorStop(0, 'rgba(255,197,26,0.35)');
+  glow.addColorStop(1, 'rgba(255,197,26,0)');
+  ctx.fillStyle = glow;
+  ctx.fillRect(lampX - 58, LAYOUT.hudHeight + 20, 116, 116);
+  ctx.fillStyle = '#8c2f14';
+  ctx.beginPath();
+  ctx.moveTo(lampX - 20, LAYOUT.hudHeight + 62);
+  ctx.lineTo(lampX + 20, LAYOUT.hudHeight + 62);
+  ctx.lineTo(lampX + 10, LAYOUT.hudHeight + 76);
+  ctx.lineTo(lampX - 10, LAYOUT.hudHeight + 76);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = '#ffd23e';
+  ctx.beginPath();
+  ctx.arc(lampX, LAYOUT.hudHeight + 79, 6, 0, Math.PI * 2);
+  ctx.fill();
   // A hand-painted line on the wall, as every good warkop has one.
   text(ctx, '“Makan, gak makan, yang penting NGOPI!!!”', 60, 268, 23, '#a03d1c', 'left');
   // Chalkboard menu on the wall: it teaches the controls in every screenshot.
@@ -98,6 +123,11 @@ function drawWarung(ctx, state) {
   ctx.fillRect(0, LAYOUT.counterY, FIELD.width, 14);
   ctx.fillStyle = 'rgba(0,0,0,0.12)';
   ctx.fillRect(0, LAYOUT.counterY + 46, FIELD.width, 4);
+  // Wood grain on the counter front: three long darker streaks.
+  ctx.fillStyle = 'rgba(0,0,0,0.08)';
+  ctx.fillRect(0, LAYOUT.counterY + 10, FIELD.width, 3);
+  ctx.fillRect(0, LAYOUT.counterY + 40, FIELD.width, 3);
+  ctx.fillRect(240, LAYOUT.counterY + 24, 420, 3);
   // The stall's name painted on the counter front, and the gorengan case on top.
   text(ctx, 'WARKOP 25JAM', 24, LAYOUT.counterY + 30, 22, '#ffe9b0', 'left');
   const gx = 18;
@@ -299,6 +329,19 @@ function drawCupStation(ctx, state) {
   ctx.lineWidth = 4;
   ctx.strokeStyle = 'rgba(51,36,26,0.55)';
   ctx.stroke();
+  if (layers > 0 && !state.ruined) {
+    // Steam wisps curling off a cup that has something hot in it.
+    ctx.strokeStyle = 'rgba(120,100,80,0.5)';
+    ctx.lineWidth = 3;
+    for (let wisp = 0; wisp < 2; wisp += 1) {
+      const wx = cupX + cupW / 2 + (wisp === 0 ? -22 : 20);
+      const sway = Math.sin(state.elapsed * 3 + wisp * 2.1) * 5;
+      ctx.beginPath();
+      ctx.moveTo(wx, cupY - 6);
+      ctx.quadraticCurveTo(wx + sway, cupY - 20, wx - sway, cupY - 34);
+      ctx.stroke();
+    }
+  }
   if (state.ruined) {
     ctx.strokeStyle = PALETTE.bad;
     ctx.lineWidth = 8;

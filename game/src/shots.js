@@ -66,6 +66,7 @@ function primeCup(world) {
   if (customer && state.cup.length === 0 && !state.ruined) {
     world.addIngredient(ingredientIndex(customer.order[0]));
     if (customer.order.length > 2) world.addIngredient(ingredientIndex(customer.order[1]));
+    if (customer.order.length > 4) world.addIngredient(ingredientIndex(customer.order[2]));
   }
 }
 
@@ -73,8 +74,14 @@ export function stageShot(name, world) {
   world.reset();
   if (name === 'play') {
     run(world, 10, ACT_HUMAN);
-    // Settle on a frame that shows the game: a queue at the counter, mid-wave.
-    runUntil(world, (state) => state.phase === 'serve' && state.customers.length >= 2, 60, ACT_HUMAN);
+    // Settle on the busiest honest frame: a full counter of three customers
+    // in a later wave, combo warm, cup half-built.
+    runUntil(
+      world,
+      (state) => state.phase === 'serve' && state.wave >= 3 && state.customers.length >= 3,
+      120,
+      ACT_HUMAN,
+    );
     primeCup(world);
     return { screen: SCREEN_PLAY, best: 0 };
   }
@@ -96,8 +103,10 @@ export function stageShot(name, world) {
     return { screen: SCREEN_PLAY, best: 0 };
   }
   if (name === 'end') {
-    runUntil(world, (state) => state.servedTotal >= 2, 120, ACT_FAST);
-    run(world, 400, ACT_FAST, () => {}); // the pilot walks away: patience runs out three times
+    // A real run first: rack up a score worth printing on the game-over panel,
+    // then the pilot walks away and patience runs out three times.
+    runUntil(world, (state) => state.score >= 3500, 300, ACT_FAST);
+    run(world, 400, ACT_FAST, () => {});
     return { screen: SCREEN_OVER, best: world.state.score };
   }
   // start: a living warung behind the title panel.

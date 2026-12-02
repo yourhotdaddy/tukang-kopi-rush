@@ -167,6 +167,11 @@ export function createWorld(seed) {
     state.servedTotal += 1;
     state.servedThisWave += 1;
     if (state.servedThisWave >= quota()) {
+      // Clearing the wave pays a bonus that grows with the wave number —
+      // finishing a brutal wave should feel better than finishing an easy one.
+      const bonus = 50 * state.wave;
+      state.score += bonus;
+      flash(`Wave ${state.wave} beres! Bonus +${bonus}`);
       startWave(state.wave + 1);
       return EVENT_SERVE | EVENT_WAVE;
     }
