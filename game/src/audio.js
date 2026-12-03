@@ -69,5 +69,27 @@ export function createAudio() {
       tone(196, 0, 0.12, 'sawtooth', 0.05);
       tone(196, 0.16, 0.12, 'sawtooth', 0.05);
     },
+    tick(last) {
+      // Shot-clock beep: one short pip per second under five, higher on the last.
+      tone(last ? 1560 : 1180, 0, 0.07, 'square', 0.055);
+    },
+    buzzer() {
+      // The basketball buzzer: two detuned saws held flat, then cut hard.
+      if (context === null || muted) return;
+      const start = context.currentTime;
+      const amp = context.createGain();
+      amp.gain.setValueAtTime(0.085, start);
+      amp.gain.setValueAtTime(0.085, start + 0.65);
+      amp.gain.exponentialRampToValueAtTime(0.0001, start + 0.8);
+      for (const freq of [138, 146]) {
+        const osc = context.createOscillator();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(freq, start);
+        osc.connect(amp);
+        osc.start(start);
+        osc.stop(start + 0.82);
+      }
+      amp.connect(context.destination);
+    },
   };
 }

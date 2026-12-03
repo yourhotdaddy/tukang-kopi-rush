@@ -76,6 +76,26 @@ function runGame() {
   let best = readBest();
   let accumulator = 0;
   let last = performance.now();
+  let tickSecond = -1;
+
+  // Basketball shot-clock: while any waiting customer is inside the last five
+  // seconds of patience, beep once per second (the buzzer itself fires on the
+  // walkout event). The most impatient customer sets the clock.
+  function shotClock() {
+    let min = Infinity;
+    for (const customer of world.state.customers) {
+      if (customer.patience < min) min = customer.patience;
+    }
+    if (min > 5.05) {
+      tickSecond = -1;
+      return;
+    }
+    const second = Math.ceil(min);
+    if (second >= 1 && second !== tickSecond) {
+      tickSecond = second;
+      audio.tick(second === 1);
+    }
+  }
 
   function announce(message) {
     status.textContent = message;
@@ -105,7 +125,7 @@ function runGame() {
       announce(`Wave ${world.state.wave}.`);
     }
     if (events & EVENT_WALKOUT) {
-      audio.walkout();
+      audio.buzzer();
       announce(world.state.lives === 1 ? 'Satu pelanggan kabur. Sisa nyawa 1.' : `Pelanggan kabur. Sisa nyawa ${world.state.lives}.`);
     }
     if (events & EVENT_OVER) {
@@ -192,6 +212,7 @@ function runGame() {
           break;
         }
       }
+      if (world.state.screen === 'play') shotClock();
     } else {
       accumulator = 0;
     }
