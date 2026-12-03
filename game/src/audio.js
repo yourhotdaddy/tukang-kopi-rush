@@ -29,6 +29,28 @@ export function createAudio() {
     osc.stop(start + dur + 0.02);
   }
 
+  // The NBA arena buzzer, measured from the reference clip: a 220 Hz stack
+  // (110 sub, 440 and 660 harmonics) held flat and loud, then cut hard.
+  function horn(at, dur, gain) {
+    if (context === null || muted) return;
+    const start = context.currentTime + at;
+    const amp = context.createGain();
+    amp.gain.setValueAtTime(gain, start);
+    amp.gain.setValueAtTime(gain, start + Math.max(0.01, dur - 0.03));
+    amp.gain.exponentialRampToValueAtTime(0.0001, start + dur);
+    amp.connect(context.destination);
+    for (const [freq, type, share] of [[220, 'square', 1], [110, 'sawtooth', 0.55], [440, 'square', 0.4], [660, 'sawtooth', 0.25]]) {
+      const osc = context.createOscillator();
+      const og = context.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, start);
+      og.gain.setValueAtTime(share, start);
+      osc.connect(og).connect(amp);
+      osc.start(start);
+      osc.stop(start + dur + 0.02);
+    }
+  }
+
   return {
     wake,
     toggleMute() {
@@ -78,26 +100,13 @@ export function createAudio() {
       tone(196, 0.16, 0.12, 'sawtooth', 0.05);
     },
     tick(last) {
-      // Shot-clock beep: one short pip per second under five, higher on the last.
-      tone(last ? 1560 : 1180, 0, 0.07, 'square', 0.055);
+      // Shot-clock warning in the NBA buzzer's own voice: short horn ticks,
+      // and a longer blast on the last second.
+      horn(0, last ? 0.35 : 0.12, last ? 0.1 : 0.07);
     },
     buzzer() {
-      // The basketball buzzer: two detuned saws held flat, then cut hard.
-      if (context === null || muted) return;
-      const start = context.currentTime;
-      const amp = context.createGain();
-      amp.gain.setValueAtTime(0.085, start);
-      amp.gain.setValueAtTime(0.085, start + 0.65);
-      amp.gain.exponentialRampToValueAtTime(0.0001, start + 0.8);
-      for (const freq of [138, 146]) {
-        const osc = context.createOscillator();
-        osc.type = 'sawtooth';
-        osc.frequency.setValueAtTime(freq, start);
-        osc.connect(amp);
-        osc.start(start);
-        osc.stop(start + 0.82);
-      }
-      amp.connect(context.destination);
+      // Time expired: the full NBA buzzer, a second and a half of it.
+      horn(0, 1.5, 0.12);
     },
   };
 }
