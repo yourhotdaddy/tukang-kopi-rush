@@ -5,7 +5,7 @@
 // ?seed=N fixes the customer pattern. ?shot=start|play|rush|end (with &seed=N) stages
 // that scene instead of running the loop, paints it twice and sets window.__shotReady.
 import { BEST_KEY, INGREDIENTS, LAYOUT, STEP } from './config.js';
-import { createWorld, EVENT_OVER, EVENT_RUSH, EVENT_SERVE, EVENT_SMILE, EVENT_TRASH, EVENT_WALKOUT, EVENT_WAVE, EVENT_WRONG } from './world.js';
+import { createWorld, EVENT_OVER, EVENT_RECIPE, EVENT_RUSH, EVENT_SERVE, EVENT_SMILE, EVENT_TRASH, EVENT_WALKOUT, EVENT_WAVE, EVENT_WRONG } from './world.js';
 import { ACT_ADD, ACT_MUTE, ACT_PAUSE, ACT_SERVE, ACT_SMILE, ACT_TRASH, createInput } from './input.js';
 import { createRenderer, SCREEN_OVER, SCREEN_PAUSED, SCREEN_PLAY, SCREEN_TITLE } from './render.js';
 import { createAudio } from './audio.js';
@@ -115,7 +115,10 @@ function runGame() {
   }
 
   function react(events) {
-    if (events & EVENT_SERVE) audio.serve();
+    if (events & EVENT_RECIPE) {
+      audio.recipe();
+      announce(`Resep rahasia tersaji: ${world.state.lastRecipe}! Bonus +75.`);
+    } else if (events & EVENT_SERVE) audio.serve();
     if (events & EVENT_WRONG) audio.wrong();
     if (events & EVENT_TRASH) audio.trash();
     if (events & EVENT_SMILE) audio.smile();

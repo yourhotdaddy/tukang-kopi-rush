@@ -65,6 +65,14 @@ export function createAudio() {
       tone(784, 0, 0.1, 'sine', 0.06);
       tone(988, 0.09, 0.18, 'sine', 0.06);
     },
+    recipe() {
+      // Secret recipe served: a quick sparkle arpeggio and a shimmer on top.
+      tone(1047, 0, 0.1, 'sine', 0.06);
+      tone(1319, 0.06, 0.1, 'sine', 0.06);
+      tone(1568, 0.12, 0.1, 'sine', 0.06);
+      tone(2093, 0.18, 0.22, 'sine', 0.07);
+      tone(2637, 0.24, 0.3, 'sine', 0.04);
+    },
     rush() {
       tone(196, 0, 0.12, 'sawtooth', 0.05);
       tone(196, 0.16, 0.12, 'sawtooth', 0.05);

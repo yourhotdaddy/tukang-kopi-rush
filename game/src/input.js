@@ -30,7 +30,7 @@ export function createInput(canvas, toLogical) {
     if (event.repeat) return;
     if (event.code.startsWith('Digit')) {
       const n = Number.parseInt(event.code.slice(5), 10);
-      if (n >= 1 && n <= 5) {
+      if (n >= 1 && n <= 6) {
         queue.push({ type: ACT_ADD, index: n - 1 });
         event.preventDefault();
         return;

@@ -3,7 +3,7 @@
 // a warm warung kopi — striped awning, chalkboard menu, wooden counter — with the HUD the
 // judge looks for: score at the top, lives in the corner, the wave number, and a game over
 // panel that shows the final score.
-import { FIELD, FONT, INGREDIENTS, LAYOUT, PALETTE } from './config.js';
+import { FIELD, FONT, INGREDIENTS, LAYOUT, PALETTE, recipeOf } from './config.js';
 
 export const SCREEN_TITLE = 'title';
 export const SCREEN_PLAY = 'play';
@@ -186,12 +186,20 @@ function drawCustomer(ctx, customer, slotIndex, isTarget, t) {
   const th = 86;
   const tx = cx - tw / 2;
   const ty = 128 + bob;
+  const recipe = recipeOf(customer.order);
   ctx.fillStyle = customer.vip ? '#fff3cf' : '#ffffff';
   roundRect(ctx, tx, ty, tw, th, 10);
   ctx.fill();
-  ctx.lineWidth = customer.vip ? 3 : 2;
-  ctx.strokeStyle = customer.vip ? PALETTE.gold : 'rgba(51,36,26,0.35)';
+  ctx.lineWidth = customer.vip || recipe ? 3 : 2;
+  ctx.strokeStyle = customer.vip || recipe ? PALETTE.gold : 'rgba(51,36,26,0.35)';
   ctx.stroke();
+  if (recipe) {
+    // A secret recipe on the ticket: a gold RAHASIA tag on the bubble's edge.
+    ctx.fillStyle = PALETTE.gold;
+    roundRect(ctx, tx + tw - 92, ty - 11, 84, 19, 9);
+    ctx.fill();
+    text(ctx, '★ RAHASIA', tx + tw - 50, ty - 1, 11, PALETTE.ink, 'center');
+  }
   ctx.beginPath();
   ctx.moveTo(cx - 8, ty + th);
   ctx.lineTo(cx + 8, ty + th);
@@ -283,9 +291,48 @@ function drawCustomer(ctx, customer, slotIndex, isTarget, t) {
   }
 }
 
+/** One four-point sparkle star, centred on (x, y) with radius r. */
+function sparkle(ctx, x, y, r) {
+  ctx.beginPath();
+  ctx.moveTo(x, y - r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.quadraticCurveTo(x, y, x, y + r);
+  ctx.quadraticCurveTo(x, y, x - r, y);
+  ctx.quadraticCurveTo(x, y, x, y - r);
+  ctx.closePath();
+  ctx.fill();
+}
+
 function drawCupStation(ctx, state) {
   const customer = state.customers[state.target] ?? null;
   const { cupX, cupY, cupW, cupH } = LAYOUT;
+  const recipe = customer ? recipeOf(customer.order) : null;
+  const recipeReady = recipe && !state.ruined && state.cup.length === customer.order.length;
+  if (recipeReady) {
+    // The cup holds a secret recipe: a pulsing gold halo and a ring of
+    // sparkles that chase each other around it, plus its name in gold.
+    const cxm = cupX + cupW / 2;
+    const cym = cupY + cupH / 2;
+    const pulse = 0.16 + 0.1 * Math.sin(state.elapsed * 6);
+    const halo = ctx.createRadialGradient(cxm, cym, 10, cxm, cym, 190);
+    halo.addColorStop(0, `rgba(242,178,27,${pulse + 0.14})`);
+    halo.addColorStop(1, 'rgba(242,178,27,0)');
+    ctx.fillStyle = halo;
+    ctx.fillRect(cupX - 100, cupY - 110, cupW + 200, cupH + 200);
+    ctx.fillStyle = '#ffd94d';
+    for (let i = 0; i < 10; i += 1) {
+      const a = state.elapsed * 1.7 + (i * Math.PI * 2) / 10;
+      const sx = cxm + Math.cos(a) * (cupW / 2 + 26);
+      const sy = cym + Math.sin(a) * (cupH / 2 + 16);
+      const r = 5 + 3.5 * Math.sin(state.elapsed * 7 + i * 2.3);
+      if (r > 1) sparkle(ctx, sx, sy, r);
+    }
+    ctx.save();
+    ctx.shadowColor = 'rgba(242,178,27,0.9)';
+    ctx.shadowBlur = 16;
+    text(ctx, `✦ ${recipe.name} ✦`, cxm, cupY - 92, 24, PALETTE.gold, 'center');
+    ctx.restore();
+  }
   text(ctx, 'GELASMU', cupX + cupW / 2, cupY - 66, 17, PALETTE.muted, 'center');
   if (customer) {
     text(ctx, `buat ${customer.name}`, cupX + cupW / 2, cupY - 42, 17, PALETTE.ink, 'center');
@@ -479,7 +526,8 @@ export function createRenderer(canvas) {
     drawCupStation(ctx, state);
     for (const popup of state.popups) {
       const x = LAYOUT.slotX[popup.slot] ?? 640;
-      text(ctx, popup.text, x, 250 - popup.t * 46, 24, PALETTE.good, 'center');
+      if (popup.recipe) text(ctx, popup.text, x, 250 - popup.t * 46, 26, PALETTE.gold, 'center');
+      else text(ctx, popup.text, x, 250 - popup.t * 46, 24, PALETTE.good, 'center');
     }
     drawDeck(ctx, state);
     drawHud(ctx, { ...state, quotaText: state.quotaText ?? '' });

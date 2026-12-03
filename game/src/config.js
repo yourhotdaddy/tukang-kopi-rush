@@ -14,7 +14,28 @@ export const INGREDIENTS = [
   { id: 'gula', name: 'GULA', key: '3', color: '#ffd94d', dark: '#d9ae1f', text: '#5a4632' },
   { id: 'es', name: 'ES', key: '4', color: '#a9dcff', dark: '#6fb3e8', text: '#274b63' },
   { id: 'cokelat', name: 'COKELAT', key: '5', color: '#472a18', dark: '#2e1a0e', text: '#ffe9d2' },
+  { id: 'air', name: 'AIR', key: '6', color: '#cdeef7', dark: '#7fb8cc', text: '#274b63' },
 ];
+
+/**
+ * Secret recipes: an order that is exactly one of these sequences, in this
+ * order, is a named drink. Serving one pays a bonus and makes a fuss.
+ */
+export const RECIPES = [
+  { name: 'PICCOLO', combo: ['kopi', 'kopi', 'air'] },
+  { name: 'CAPPUCCINO', combo: ['kopi', 'susu', 'gula'] },
+  { name: 'AMERICANO', combo: ['kopi', 'air', 'air'] },
+  { name: 'FLAT WHITE', combo: ['kopi', 'susu', 'susu'] },
+  { name: 'ESPRESSO', combo: ['kopi', 'kopi', 'kopi'] },
+];
+
+/** The recipe an order spells, or null when it is an ordinary drink. */
+export function recipeOf(order) {
+  for (const recipe of RECIPES) {
+    if (recipe.combo.length === order.length && recipe.combo.every((id, i) => id === order[i])) return recipe;
+  }
+  return null;
+}
 
 /** Customer slots along the counter, left to right; slot 0 has waited longest. */
 export const SLOTS = 3;
@@ -47,6 +68,7 @@ export const SCORE = {
   streakStep: 0.1, // combo multiplier grows by this per serve in a streak
   streakCap: 2,
   wrongPenalty: 5,
+  recipeBonus: 75, // flat bonus for serving a secret recipe
 };
 
 export const SMILE = { streakPerCharge: 5, maxCharges: 2, patienceRefill: 0.4 };

@@ -4,7 +4,7 @@
 // before the customer's patience runs out, and do not let three customers walk away.
 // step() advances one fixed step and returns what happened as bit flags, so the caller can
 // react (sound, announcements) without the world knowing about screens or speakers.
-import { INGREDIENTS, LIVES, SCORE, SLOTS, SMILE, WAVE } from './config.js';
+import { INGREDIENTS, LIVES, SCORE, SLOTS, SMILE, WAVE, recipeOf } from './config.js';
 import { makeRandom } from './random.js';
 
 export const EVENT_ADD = 1;
@@ -16,6 +16,7 @@ export const EVENT_WAVE = 32;
 export const EVENT_OVER = 64;
 export const EVENT_SMILE = 128;
 export const EVENT_RUSH = 256;
+export const EVENT_RECIPE = 512;
 
 const NAMES = ['Budi', 'Sari', 'Agus', 'Rina', 'Joko', 'Dewi', 'Bambang', 'Siti', 'Rudi', 'Maya', 'Eko', 'Fitri'];
 const SHIRTS = ['#c8451f', '#2e7d5b', '#31597f', '#b03a5b', '#6b4fa1', '#c98a1b', '#3f7d8c', '#7d3f2e'];
@@ -48,6 +49,7 @@ export function createWorld(seed) {
     flashTimer: 0,
     popups: [], // {x, y, text, t} floating score notes
     lastServePoints: 0,
+    lastRecipe: '', // name of the secret recipe served most recently
   };
 
   function quota() {
@@ -151,7 +153,17 @@ export function createWorld(seed) {
     if (state.cup.length !== customer.order.length) return EVENT_WRONG; // incomplete: a buzz, no penalty
     const frac = customer.patience / customer.patienceMax;
     const mult = Math.min(SCORE.streakCap, 1 + state.streak * SCORE.streakStep) * (customer.vip ? SCORE.vipMultiplier : 1);
-    const points = Math.round((SCORE.perIngredient * customer.order.length + SCORE.patienceBonus * frac) * mult);
+    let points = Math.round((SCORE.perIngredient * customer.order.length + SCORE.patienceBonus * frac) * mult);
+    let events = EVENT_SERVE;
+    const recipe = recipeOf(customer.order);
+    if (recipe) {
+      // A secret recipe served: flat bonus, a named popup and its own event,
+      // so the caller can answer with the sparkly sound.
+      points += SCORE.recipeBonus;
+      state.lastRecipe = recipe.name;
+      state.popups.push({ slot: state.target, text: `${recipe.name}!`, t: 0, recipe: true });
+      events |= EVENT_RECIPE;
+    }
     state.score += points;
     state.lastServePoints = points;
     state.streak += 1;
@@ -173,9 +185,9 @@ export function createWorld(seed) {
       state.score += bonus;
       flash(`Wave ${state.wave} beres! Bonus +${bonus}`);
       startWave(state.wave + 1);
-      return EVENT_SERVE | EVENT_WAVE;
+      return events | EVENT_WAVE;
     }
-    return EVENT_SERVE;
+    return events;
   }
 
   function trash() {
